@@ -185,10 +185,17 @@ class Etcd3Driver(
 
     The Etcd driver connection URI should look like::
 
-      etcd3+PROTOCOL://[HOST[:PORT]][?OPTION1=VALUE1[&OPTION2=VALUE2[&...]]]
+      etcd3+PROTOCOL://[USERNAME[:PASSWORD]@][HOST[:PORT]][?OPTION1=VALUE1[&OPTION2=VALUE2[&...]]]
 
     The PROTOCOL can be http or https. If not specified, HOST defaults to
     localhost and PORT defaults to 2379.
+
+    With a USERNAME the driver authenticates as that etcd user. Its
+    password is the PASSWORD of the URL or, to keep it out of the URL and
+    of the configuration file the URL is in, the content of the file named
+    by the ``password_file`` option. This requires a version of etcd3gw
+    that supports user authentication.
+
     Available options are:
 
     ==================  =======
@@ -198,6 +205,7 @@ class Etcd3Driver(
     ca_cert             None
     cert_key            None
     cert_cert           None
+    password_file       None
     timeout             30
     lock_timeout        30
     membership_timeout  30
@@ -241,6 +249,28 @@ class Etcd3Driver(
             api_path = "/" + api_version + "/"
         else:
             api_path = None
+        username = parsed_url.username
+        password = parsed_url.password
+        password_file = options.get('password_file')
+        if password and password_file:
+            raise ValueError(
+                "The password and the password_file option cannot be "
+                "given together"
+            )
+        if bool(username) != bool(password or password_file):
+            raise ValueError(
+                "The user name and the password, or the password_file "
+                "option, must be given together"
+            )
+        # Only passed when used, for the versions of etcd3gw without them
+        auth: dict[str, str] = {}
+        if username:
+            auth['username'] = username
+            if password_file:
+                auth['password_file'] = password_file
+            else:
+                assert password is not None
+                auth['password'] = password
         self.client = etcd3gw.client(
             host=host,
             port=port,
@@ -250,6 +280,7 @@ class Etcd3Driver(
             cert_cert=cert_cert,
             api_path=api_path,
             timeout=timeout,
+            **auth,
         )
         self.lock_timeout = int(options.get('lock_timeout', timeout))
         self.membership_timeout = int(
