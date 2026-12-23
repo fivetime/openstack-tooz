@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    The ``etcd3gw`` driver can authenticate as an etcd user. The user name
+    is taken from the URL, and its password either from the URL or, with the
+    new ``password_file`` option, from a file, which keeps the password out
+    of the service's configuration file, for example
+    ``etcd3+https://user@host:2379?password_file=/etc/service/etcd-password``.
+    This requires a version of etcd3gw that supports user authentication.
+    See `1837488 <https://bugs.launchpad.net/python-tooz/+bug/1837488>`_.
